@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scroll Interaction & Assessment Full Flow</title>
+    <style>
+        /* =========================================
+           THIẾT LẬP CHUNG & CON TRỎ CHUỘT
+           ========================================= */
+        body {
+            margin: 0;
+            padding: 0;
+            height: 600vh; 
+            background-color: #fff7ed; 
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            overflow-x: hidden;
+            cursor: url('8.png') 16 16, auto;
+            transition: background-color 0.5s ease;
+        }
+
+        /* =========================================
+           PHẦN 1: TƯƠNG TÁC CUỘN (SCROLL SCENE)
+           ========================================= */
+        .scroll-indicator {
+            position: fixed;
+            top: 20px;
+            width: 100%;
+            text-align: center;
+            color: #8c766b;
+            font-size: 16px;
+            z-index: 100;
+            pointer-events: none;
+            transition: opacity 0.5s;
+        }
+
+        .scene {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            transition: opacity 0.8s ease, visibility 0.8s;
+        }
+
+        #final-scene {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover; 
+            opacity: 0;
+            z-index: 1;
+            will-change: opacity;
+            cursor: none; 
+        }
+
+        /* MÀN HÌNH CHUYỂN TIẾP (HÌNH 8) */
+        #scene-8 {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0;
+            visibility: hidden;
+            z-index: 20;
+            cursor: pointer; 
+            transition: opacity 0.8s ease, visibility 0.8s;
+        }
+
+        #fake-cursor {
+            position: fixed;
+            pointer-events: none; 
+            z-index: 9999;
+            display: none; 
+            width: 250px; 
+            transform: translate(0, 0); 
+            will-change: transform;
+        }
+
+        .flower-wrapper {
+            position: relative;
+            height: 80vh; 
+            aspect-ratio: 1/2; 
+            z-index: 10;
+            transform-origin: center center;
+            will-change: transform, opacity;
+            pointer-events: none;
+        }
+
+        .flower-frame {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain; 
+            will-change: opacity;
+        }
+
+        #img1 { z-index: 6; }
+        #img2 { z-index: 5; }
+        #img3 { z-index: 4; }
+        #img4 { z-index: 3; }
+        #img5 { z-index: 2; }
+        #img6 { z-index: 1; }
+
+        .click-hint {
+            position: absolute;
+            bottom: 5%;
+            width: 100%;
+            text-align: center;
+            font-size: 1.2vw;
+            color: #253f65;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            opacity: 0;
+            z-index: 30;
+            pointer-events: none;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.6; }
+            50% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 0.6; }
+        }
+
+        /* =========================================
+           PHẦN 2: BÀI ĐÁNH GIÁ (SURVEY UI)
+           ========================================= */
+        .quiz-section {
+            display: none; 
+            width: 100%;
+            height: 100vh; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #fff7ed;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.8s ease;
+            position: fixed; 
+            top: 0;
+            left: 0;
+            z-index: 50;
+        }
+
+        .quiz-wrapper {
+            position: relative;
+            width: 85vw; 
+            max-width: 1400px; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* LỚP 1: NỀN VÀ VIỀN NẰM DƯỚI CÙNG */
+        .quiz-bg {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #fff7ed;
+            border: 1.5px solid #b89b82;
+            border-radius: clamp(20px, 3vw, 50px);
+            z-index: 50; 
+        }
+
+        /* LỚP 2: HOA TRANG TRÍ (CHỈ CÒN HOA TRÁI) */
+        .decor-flower {
+            position: absolute;
+            pointer-events: none;
+            z-index: 60; 
+            width: clamp(72px, 13vw, 187px); 
+            height: auto;
+        }
+
+        .flower-left {
+            bottom: 0; 
+            left: 0;   
+            transform-origin: bottom center; 
+            --base-transform: translate(-50%, 35%); 
+            transform: var(--base-transform);
+        }
+
+        /* LỚP 3: NỘI DUNG NỔI LÊN TRÊN CÙNG */
+        .quiz-container {
+            width: 100%;
+            padding: clamp(30px, 6vh, 80px) clamp(60px, 12vw, 180px); 
+            box-sizing: border-box;
+            position: relative;
+            z-index: 70; 
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .grow-anim {
+            animation: flowerBloom 1.5s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+        }
+
+        @keyframes flowerBloom {
+            0% {
+                transform: var(--base-transform) scale(0.5);
+                opacity: 0;
+            }
+            100% {
+                transform: var(--base-transform) scale(1);
+                opacity: 1;
+            }
+        }
+
+        .quiz-sub {
+            color: #d46f72; 
+            font-size: clamp(12px, 1.5vw, 22px);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: clamp(10px, 1.5vh, 20px);
+        }
+
+        .quiz-title {
+            color: #253f65; 
+            font-size: clamp(24px, 3.5vw, 48px); 
+            font-weight: 400;
+            margin-top: 0;
+            margin-bottom: clamp(25px, 4vh, 50px);
+            line-height: 1.4;
+        }
+
+        .quiz-title strong { font-weight: 600; }
+
+        .quiz-options {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: clamp(15px, 3vh, 35px) clamp(25px, 4vw, 60px);
+            margin-bottom: clamp(30px, 4.5vh, 50px);
+        }
+        .quiz-options.two-cols { grid-template-columns: 1fr 1fr; }
+
+        .custom-radio {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            font-size: clamp(16px, 2vw, 26px); 
+            color: #8c766b;
+            transition: color 0.3s;
+        }
+
+        .custom-radio input { display: none; }
+
+        .checkmark {
+            width: clamp(24px, 2.5vw, 36px);
+            height: clamp(24px, 2.5vw, 36px);
+            border: 1.5px solid #a98b73;
+            border-radius: 50%;
+            margin-right: clamp(15px, 2vw, 25px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-shrink: 0;
+            transition: all 0.3s ease;
+            background-color: #fff7ed; 
+        }
+
+        .custom-radio input:checked + .checkmark { background-color: #f7e8db; border-color: #253f65; }
+        .custom-radio input:checked + .checkmark::after {
+            content: '';
+            width: clamp(10px, 1.2vw, 18px);
+            height: clamp(10px, 1.2vw, 18px);
+            background-color: #253f65;
+            border-radius: 50%;
+        }
+        .custom-radio input:checked ~ span.option-text { color: #253f65; font-weight: 500; }
+
+        .next-btn-container { display: flex; justify-content: flex-end; }
+        .next-btn {
+            background-color: #253f65;
+            color: white;
+            padding: clamp(12px, 2vh, 20px) clamp(30px, 4vw, 60px);
+            border: none;
+            border-radius: 40px;
+            font-size: clamp(16px, 2vw, 26px);
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .next-btn:hover { background-color: #16263d; }
+
+        /* Responsive cho Mobile */
+        @media (max-width: 768px) {
+            .quiz-wrapper { width: 92vw; }
+            .quiz-options.two-cols { grid-template-columns: 1fr; }
+            .decor-flower { width: clamp(48px, 15vw, 78px); }
+            .flower-left { --base-transform: translate(-30%, 25%); }
+            .quiz-container { padding: 40px 30px; }
+        }
+
+        /* =========================================
+           PHẦN 3: KẾT QUẢ HIỂN THỊ HÌNH ẢNH
+           ========================================= */
+        .post-quiz-section {
+            display: none; 
+            width: 100vw;
+            height: 100vh; 
+            background-color: #fff7ed;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 1s ease;
+            position: fixed; 
+            top: 0;
+            left: 0;
+            z-index: 60;
+        }
+
+        .post-quiz-section img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover; 
+            opacity: 0;
+            will-change: opacity;
+        }
+
+        #final-img-14 { z-index: 3; opacity: 1; } 
+        #final-img-15 { z-index: 2; }
+        #final-img-16 { z-index: 1; }
+
+    </style>
+</head>
+<body>
+
+    <!-- PHẦN 1: TƯƠNG TÁC CUỘN -->
+    <div class="scroll-indicator" id="scroll-indicator">Cuộn chuột xuống ↓</div>
+
+    <div class="scene" id="main-scene">
+        <img id="final-scene" src="7.png" alt="Cô gái trên nệm">
+        
+        <img id="scene-8" src="8.png" alt="Đánh giá nguy cơ">
+
+        <img id="fake-cursor" src="click.png" alt="click cursor">
+        
+        <div class="click-hint" id="click-hint"></div>
+        
+        <div class="flower-wrapper" id="flower-wrapper">
+            <img id="img6" src="6.png" class="flower-frame">
+            <img id="img5" src="5.png" class="flower-frame">
+            <img id="img4" src="4.png" class="flower-frame">
+            <img id="img3" src="3.png" class="flower-frame">
+            <img id="img2" src="2.png" class="flower-frame">
+            <img id="img1" src="1.png" class="flower-frame">
+        </div>
+    </div>
+
+    <!-- PHẦN 2: BÀI KHẢO SÁT -->
+    <div class="quiz-section" id="quiz-section">
+        <div class="quiz-wrapper">
+            
+            <div class="quiz-bg"></div>
+
+            <img id="flower-left" src="hoa-trai.png" alt="Flower Left" class="decor-flower flower-left">
+            
+            <div class="quiz-container" id="quiz-content">
+                <!-- Nội dung render bằng JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- PHẦN 3: KẾT QUẢ -->
+    <div class="post-quiz-section" id="post-quiz-section">
+        <img id="final-img-16" src="16.png" alt="Chuyện cô bé hiểu đúng để không né">
+        <img id="final-img-15" src="15.png" alt="Đặt lịch bác sĩ">
+        <img id="final-img-14" src="14.png" alt="Kết quả đánh giá">
+    </div>
+
+    <script>
+        const wrapper = document.getElementById('flower-wrapper');
+        const finalScene = document.getElementById('final-scene');
+        const scene8 = document.getElementById('scene-8');
+        const mainScene = document.getElementById('main-scene');
+        const quizSection = document.getElementById('quiz-section');
+        const postQuizSection = document.getElementById('post-quiz-section');
+        const scrollIndicator = document.getElementById('scroll-indicator');
+        const clickHint = document.getElementById('click-hint');
+        const fakeCursor = document.getElementById('fake-cursor');
+
+        // GỌI BÔNG HOA TỪ HTML
+        const flowerLeft = document.getElementById('flower-left');
+
+        const frames = [
+            document.getElementById('img1'), document.getElementById('img2'),
+            document.getElementById('img3'), document.getElementById('img4'),
+            document.getElementById('img5'), document.getElementById('img6')
+        ];
+
+        const img14 = document.getElementById('final-img-14');
+        const img15 = document.getElementById('final-img-15');
+        const img16 = document.getElementById('final-img-16');
+
+        let isQuizActive = false;
+        let isPostQuizActive = false; 
+        let isScene8Active = false; 
+
+        function mapRange(value, inMin, inMax, outMin, outMax) {
+            if (value <= inMin) return outMin;
+            if (value >= inMax) return outMax;
+            return ((value - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin;
+        }
+
+        window.addEventListener('scroll', () => {
+            const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
+            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+            const scrollFraction = scrollTop / maxScroll; 
+
+            if (isPostQuizActive) {
+                img14.style.opacity = mapRange(scrollFraction, 0.33, 0.50, 1, 0);
+
+                if(scrollFraction < 0.55) {
+                    img15.style.opacity = mapRange(scrollFraction, 0.33, 0.50, 0, 1);
+                } else {
+                    img15.style.opacity = mapRange(scrollFraction, 0.66, 0.83, 1, 0);
+                }
+
+                img16.style.opacity = mapRange(scrollFraction, 0.66, 0.83, 0, 1);
+                
+                return; 
+            }
+
+            if (isQuizActive || isScene8Active) return; 
+
+            scrollIndicator.style.opacity = scrollFraction > 0.05 ? 0 : 1;
+
+            frames[0].style.opacity = mapRange(scrollFraction, 0.0, 0.1, 1, 0);
+            frames[1].style.opacity = mapRange(scrollFraction, 0.1, 0.2, 1, 0);
+            frames[2].style.opacity = mapRange(scrollFraction, 0.2, 0.3, 1, 0);
+            frames[3].style.opacity = mapRange(scrollFraction, 0.3, 0.4, 1, 0);
+            frames[4].style.opacity = mapRange(scrollFraction, 0.4, 0.5, 1, 0);
+
+            const scale = mapRange(scrollFraction, 0.0, 0.75, 1, 0.15);
+            const rotation = mapRange(scrollFraction, 0.5, 0.75, 0, 90);
+            const moveY = mapRange(scrollFraction, 0.5, 0.75, 0, 30); 
+            const moveX = mapRange(scrollFraction, 0.5, 0.75, 0, -2); 
+            wrapper.style.transform = `translate(${moveX}vw, ${moveY}vh) rotate(${rotation}deg) scale(${scale})`;
+
+            finalScene.style.opacity = mapRange(scrollFraction, 0.75, 0.90, 0, 1);
+            wrapper.style.opacity = mapRange(scrollFraction, 0.85, 0.95, 1, 0);
+
+            clickHint.style.opacity = mapRange(scrollFraction, 0.95, 1.0, 0, 1);
+        });
+
+        finalScene.addEventListener('mousemove', (e) => {
+            if (window.getComputedStyle(finalScene).opacity > 0.5 && !isScene8Active) {
+                fakeCursor.style.display = 'block';
+                fakeCursor.style.left = e.clientX + 10 + 'px'; 
+                fakeCursor.style.top = e.clientY + 10 + 'px';
+            } else {
+                fakeCursor.style.display = 'none';
+            }
+        });
+
+        finalScene.addEventListener('mouseleave', () => {
+            fakeCursor.style.display = 'none';
+        });
+
+        finalScene.addEventListener('click', () => {
+            const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
+            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+            
+            if (scrollTop / maxScroll > 0.9) {
+                isScene8Active = true; 
+                
+                fakeCursor.style.display = 'none';
+                document.body.style.cursor = 'default'; 
+                
+                clickHint.style.opacity = '0';
+                scene8.style.visibility = 'visible';
+                scene8.style.opacity = '1';
+            }
+        });
+
+        scene8.addEventListener('click', () => {
+            isQuizActive = true;
+            mainScene.style.opacity = '0';
+            
+            setTimeout(() => {
+                mainScene.style.visibility = 'hidden';
+                
+                document.body.style.height = '100vh';
+                document.body.style.overflow = 'hidden'; 
+                window.scrollTo(0, 0);
+                
+                quizSection.style.display = 'flex';
+                quizSection.style.visibility = 'visible';
+                renderQuestion(); 
+                
+                setTimeout(() => {
+                    quizSection.style.opacity = '1';
+                }, 50);
+            }, 800);
+        });
+
+        const questions = [
+            {
+                sub: "ĐÁNH GIÁ TRIỆU CHỨNG",
+                title: "Bạn đang có những <strong>triệu chứng</strong> nào sau đây?",
+                isTwoCols: true,
+                options: [
+                    "Ngứa âm hộ", "Âm hộ bị kích ứng", 
+                    "Nóng rát, châm chích âm hộ", "Âm hộ, âm đạo tiết dịch", 
+                    "Đau âm hộ", "Âm hộ, âm đạo có mùi", 
+                    "Khô âm hộ"
+                ]
+            },
+            {
+                sub: "ĐÁNH GIÁ CẢM XÚC",
+                title: "Những triệu chứng/vấn đề về âm hộ<strong>ảnh hưởng cảm xúc</strong> của bạn như thế nào?",
+                isTwoCols: false,
+                options: [
+                    "Lo lắng về các triệu chứng ở âm hộ", 
+                    "Bận tâm về vẻ ngoài âm hộ", 
+                    "Khó chịu/thất vọng về các triệu chứng ở âm hộ", 
+                    "Xấu hổ về các triệu chứng ở âm hộ?"
+                ]
+            },
+            {
+                sub: "MỨC ĐỘ ẢNH HƯỞNG ĐẾN CUỘC SỐNG HẰNG NGÀY",
+                title: "Những triệu chứng ở âm hộ <strong>ảnh hưởng</strong> như thế nào đến <strong>cuộc sống</strong> của bạn?",
+                isTwoCols: false,
+                options: [
+                    "Ảnh hưởng đến việc giao tiếp với người khác", 
+                    "Ảnh hưởng đến mong muốn được ở cùng mọi người", 
+                    "Ảnh hưởng đến khả năng thể hiện tình cảm với mọi người", 
+                    "Ảnh hưởng đến các hoạt động hàng ngày", 
+                    "Ảnh hưởng đến mong muốn gần gũi/thân mật với người khác"
+                ]
+            },
+            {
+                sub: "", 
+                title: "Hiện tại, bạn có đang <strong>hoạt động tình dục</strong> không?",
+                isTwoCols: false,
+                options: [
+                    "Không - Cảm ơn bạn. Bạn đã hoàn thành bảng câu hỏi này.", 
+                    "Có - Vui lòng tiếp tục với câu hỏi tiếp theo."
+                ]
+            },
+            {
+                sub: "MỨC ĐỘ ẢNH HƯỞNG ĐẾN ĐỜI SỐNG TÌNH DỤC",
+                title: "Các triệu chứng ở âm hộ <strong>ảnh hưởng</strong> như thế nào đến <strong>đời sống tình dục</strong> của bạn?",
+                isTwoCols: false,
+                options: [
+                    "Các triệu chứng ở âm hộ ảnh hưởng đến các mối quan hệ tình dục của tôi", 
+                    "Các triệu chứng âm hộ gây đau khi hoạt động tình dục", 
+                    "Các triệu chứng âm hộ gây khô khi hoạt động tình dục", 
+                    "Các triệu chứng âm hộ gây chảy máu khi hoạt động tình dục"
+                ]
+            }
+        ];
+
+        let currentStep = 0;
+
+        function triggerFlowerGrowth() {
+            if (flowerLeft) {
+                flowerLeft.classList.remove('grow-anim');
+                void flowerLeft.offsetWidth;
+                flowerLeft.classList.add('grow-anim');
+            }
+        }
+
+        function renderQuestion() {
+            const quizContent = document.getElementById('quiz-content');
+            const q = questions[currentStep];
+            
+            const subTitleHTML = q.sub ? `<div class="quiz-sub">${q.sub}</div>` : `<div class="quiz-sub"></div>`;
+            const colsClass = q.isTwoCols ? 'quiz-options two-cols' : 'quiz-options';
+
+            let html = `
+                ${subTitleHTML}
+                <h1 class="quiz-title">${q.title}</h1>
+                <div class="${colsClass}">
+                    ${q.options.map((opt, index) => `
+                        <label class="custom-radio">
+                            <input type="checkbox" name="q${currentStep}" id="opt_${currentStep}_${index}"> 
+                            <span class="checkmark"></span>
+                            <span class="option-text">${opt}</span>
+                        </label>
+                    `).join('')}
+                </div>
+                <div class="next-btn-container">
+                    <button class="next-btn" onclick="nextStep()">${currentStep === questions.length - 1 ? 'Hoàn thành' : 'Tiếp theo'}</button>
+                </div>
+            `;
+            
+            quizContent.innerHTML = html;
+            
+            triggerFlowerGrowth();
+        }
+
+        function showPostQuiz() {
+            quizSection.style.opacity = '0';
+            setTimeout(() => {
+                quizSection.style.display = 'none';
+                quizSection.style.visibility = 'hidden';
+                
+                postQuizSection.style.display = 'block';
+                postQuizSection.style.visibility = 'visible';
+                
+                isQuizActive = false; 
+                isPostQuizActive = true; 
+
+                document.body.style.height = '300vh';
+                document.body.style.overflow = 'auto';
+                
+                window.scrollTo(0, 0);
+                
+                setTimeout(() => {
+                    postQuizSection.style.opacity = '1';
+                }, 50);
+            }, 800);
+        }
+
+        function nextStep() {
+            if (currentStep === 3) {
+                const isNoChecked = document.getElementById('opt_3_0').checked;
+                if (isNoChecked) {
+                    showPostQuiz();
+                    return;
+                }
+            }
+
+            if (currentStep < questions.length - 1) {
+                currentStep++;
+                renderQuestion();
+            } else {
+                showPostQuiz();
+            }
+        }
+    </script>
+</body>
+</html>
